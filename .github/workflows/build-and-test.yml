@@ -16,6 +16,7 @@ jobs:
     permissions:
       contents: read
       packages: write
+      checks: write
 
     steps:
       - uses: actions/checkout@v7
@@ -204,6 +205,21 @@ jobs:
         run: |
           docker push ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ github.sha }}
           docker push ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:latest
+
+      - name: Publish deploy check
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        uses: actions/github-script@v8
+        with:
+          script: |
+            await github.rest.checks.create({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              name: 'push-image',
+              head_sha: context.sha,
+              status: 'completed',
+              conclusion: 'success',
+              output: { title: 'Image pushed', summary: 'GHCR push completed for this commit.' },
+            })
 
       - name: Notify Slack on failure
         if: failure() && github.ref == 'refs/heads/main'

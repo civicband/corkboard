@@ -218,3 +218,31 @@ jobs:
                 ]
               }]
             }'
+
+  deploy:
+    name: Trigger Buildkite deploy
+    needs: build-and-test
+    if: vars.BUILDKITE_ENABLED == 'true' && github.ref == 'refs/heads/main' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Trigger Buildkite app deploy
+        id: trigger
+        uses: buildkite/trigger-pipeline-action@v2.5.1
+        with:
+          buildkite_api_access_token: ${{ secrets.BUILDKITE_API_TOKEN }}
+          pipeline: civicband/civicband-app-deploy
+          branch: main
+          commit: ${{ vars.PUBLIC_WORKS_REF || 'main' }}
+          message: "Deploy corkboard ${{ github.sha }}"
+          build_env_vars: '{"TARGET":"corkboard-django","TARGET_SHA":"${{ github.sha }}","TARGET_REPO":"civicband/corkboard"}'
+          send_pull_request: false
+          wait: false
+
+      - name: Record Buildkite build
+        run: |
+          echo "Buildkite build: ${{ steps.trigger.outputs.url }}" >> "$GITHUB_STEP_SUMMARY"
